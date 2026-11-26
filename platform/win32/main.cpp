@@ -194,6 +194,10 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wparam,
                 g_app->animate_transitions(window);
                 return 0;
             }
+            if (wparam == 8 && g_app != nullptr) {
+                g_app->animate_hover(window);
+                return 0;
+            }
             if (wparam == 7 && g_app != nullptr) {
                 g_app->autoscrollTick(window);
                 return 0;

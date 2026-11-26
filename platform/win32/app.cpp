@@ -1,9 +1,8 @@
 #include "app.hpp"
-#ifdef JOL_USE_DRAFTUI
 #include "draftui_bridge.hpp"
 #include "jo_draftui/controls/basic.hpp"
 #include "jo_draftui/controls/kit.hpp"
-#endif
+#include "jo_draftui/tokens_generated.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -38,33 +37,55 @@
 namespace jol::win32 {
 namespace {
 
-COLORREF kBg = RGB(0x0E, 0x0F, 0x12);
-COLORREF kSurface = RGB(0x16, 0x18, 0x1D);
-COLORREF kBorder = RGB(0x26, 0x2A, 0x31);
-COLORREF kText = RGB(0xE6, 0xE3, 0xDC);
-COLORREF kSecondary = RGB(0x8A, 0x8F, 0x98);
-COLORREF kAccent = RGB(0x8A, 0xA0, 0xB8);
-COLORREF kHover = RGB(0x1C, 0x1F, 0x25);
+COLORREF to_colorref(jo::draftui::Color color) {
+    const auto channel = [](float value) {
+        return static_cast<BYTE>(std::clamp(value, 0.0f, 1.0f) * 255.0f +
+                                 0.5f);
+    };
+    return RGB(channel(color.r), channel(color.g), channel(color.b));
+}
+
+constexpr COLORREF kHoverDark = RGB(0x29, 0x2A, 0x2E);
+constexpr COLORREF kHoverLight = RGB(0xE7, 0xE6, 0xE2);
+
+COLORREF kBg = to_colorref(jo::draftui::tokens::dark_bg);
+COLORREF kBg2 = to_colorref(jo::draftui::tokens::dark_bg2);
+COLORREF kSurface = to_colorref(jo::draftui::tokens::dark_surface);
+COLORREF kBorder = to_colorref(jo::draftui::tokens::dark_border);
+COLORREF kText = to_colorref(jo::draftui::tokens::dark_text);
+COLORREF kSecondary = to_colorref(jo::draftui::tokens::dark_secondary);
+COLORREF kAccent = to_colorref(jo::draftui::tokens::dark_accent);
+COLORREF kDanger = to_colorref(jo::draftui::tokens::dark_danger);
+COLORREF kHover = kHoverDark;
 
 Palette paletteFor(bool dark) {
     if (dark) {
-        return Palette{RGB(0x0E, 0x0F, 0x12), RGB(0x16, 0x18, 0x1D),
-                       RGB(0x26, 0x2A, 0x31), RGB(0xE6, 0xE3, 0xDC),
-                       RGB(0x8A, 0x8F, 0x98), RGB(0x8A, 0xA0, 0xB8),
-                       RGB(0x1C, 0x1F, 0x25)};
+        return Palette{to_colorref(jo::draftui::tokens::dark_bg),
+                       to_colorref(jo::draftui::tokens::dark_surface),
+                       to_colorref(jo::draftui::tokens::dark_border),
+                       to_colorref(jo::draftui::tokens::dark_text),
+                       to_colorref(jo::draftui::tokens::dark_secondary),
+                       to_colorref(jo::draftui::tokens::dark_accent),
+                       kHoverDark,
+                       to_colorref(jo::draftui::tokens::dark_bg2),
+                       to_colorref(jo::draftui::tokens::dark_danger)};
     }
-    return Palette{RGB(0xF5, 0xF2, 0xEC), RGB(0xFB, 0xFA, 0xF6),
-                   RGB(0xE0, 0xDA, 0xD0), RGB(0x1C, 0x1B, 0x19),
-                   RGB(0x6E, 0x6A, 0x62), RGB(0x4A, 0x6B, 0x8A),
-                   RGB(0xEC, 0xE7, 0xDD)};
+    return Palette{to_colorref(jo::draftui::tokens::light_bg),
+                   to_colorref(jo::draftui::tokens::light_surface),
+                   to_colorref(jo::draftui::tokens::light_border),
+                   to_colorref(jo::draftui::tokens::light_text),
+                   to_colorref(jo::draftui::tokens::light_secondary),
+                   to_colorref(jo::draftui::tokens::light_accent),
+                   kHoverLight,
+                   to_colorref(jo::draftui::tokens::light_bg2),
+                   to_colorref(jo::draftui::tokens::light_danger)};
 }
 
 Palette currentPalette() {
     return Palette{kBg, kSurface, kBorder, kText, kSecondary, kAccent,
-                   kHover};
+                   kHover, kBg2, kDanger};
 }
 
-#ifdef JOL_USE_DRAFTUI
 jo::draftui::Color draft_color(COLORREF value) {
     return jo::draftui::Color(GetRValue(value) / 255.0f,
                               GetGValue(value) / 255.0f,
@@ -77,10 +98,10 @@ jo::draftui::Theme draft_theme(int dpi) {
     theme.palette = jo::draftui::Palette{
         draft_color(kBg), draft_color(kSurface), draft_color(kBorder),
         draft_color(kText), draft_color(kSecondary), draft_color(kSecondary),
-        draft_color(kAccent), true, draft_color(kHover)};
+        draft_color(kAccent), true, jo::draftui::Color(0.0f, 0.0f, 0.0f, 0.0f),
+        draft_color(kBg2), draft_color(kDanger)};
     return theme;
 }
-#endif
 
 int blendChannel(int from, int to, float t) {
     return static_cast<int>(static_cast<float>(from) +
@@ -97,11 +118,13 @@ COLORREF blendColor(COLORREF from, COLORREF to, float t) {
 
 void applyPaletteBlend(const Palette& from, const Palette& to, float t) {
     kBg = blendColor(from.bg, to.bg, t);
+    kBg2 = blendColor(from.bg2, to.bg2, t);
     kSurface = blendColor(from.surface, to.surface, t);
     kBorder = blendColor(from.border, to.border, t);
     kText = blendColor(from.text, to.text, t);
     kSecondary = blendColor(from.secondary, to.secondary, t);
     kAccent = blendColor(from.accent, to.accent, t);
+    kDanger = blendColor(from.danger, to.danger, t);
     kHover = blendColor(from.hover, to.hover, t);
 }
 
@@ -371,7 +394,8 @@ App::App() {
     }
     dark_mode_ = settings.dark_mode;
     follow_system_ = settings.follow_system;
-    rail_width_ = std::clamp(settings.rail_width, 200, 360);
+    const int loaded_rail = settings.rail_width;
+    rail_width_ = std::clamp(loaded_rail == 232 ? 260 : loaded_rail, 200, 360);
     current_version_ = settings.current_version;
     window_state_ = settings.window;
     global_settings_ = jol::readGlobalSettings();
@@ -862,6 +886,13 @@ void App::animate_transitions(HWND window) {
     const bool any = advance(page_fade_) | advance(manage_fade_) |
                      advance(settings_fade_);
     if (!any) KillTimer(window, 6);
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void App::animate_hover(HWND window) {
+    if (GetTickCount64() >= hover_anim_until_) {
+        KillTimer(window, 8);
+    }
     InvalidateRect(window, nullptr, FALSE);
 }
 
@@ -1646,7 +1677,6 @@ void App::paint_input(int x, int y, int width, int height,
             y + height + static_cast<int>(transform.dy)};
     }
 
-#ifdef JOL_USE_DRAFTUI
     jo::draftui::TextInputState draft_input;
     draft_input.text = text;
     draft_input.focused = focused;
@@ -1665,83 +1695,6 @@ void App::paint_input(int x, int y, int width, int height,
                           static_cast<float>(y + height)},
         draft_input, theme);
     return;
-#else
-    fill_rect(area, kBg);
-    if (brush_ != nullptr) {
-        brush_->SetColor(color(focused ? kAccent : kBorder));
-        target_->DrawRectangle(area, brush_.Get(), 1.0f);
-    }
-    const RECT inner{x + s(10, dpi), y + s(3, dpi),
-                     x + width - s(8, dpi), y + height - s(3, dpi)};
-    const float inner_width = static_cast<float>(inner.right - inner.left);
-    const auto layout = make_input_layout(text, dpi);
-    if (!layout) {
-        draw_text(text, rect(inner.left, y, inner.right, y + height),
-                  s(12, dpi), kText, DWRITE_FONT_WEIGHT_NORMAL,
-                  DWRITE_TEXT_ALIGNMENT_LEADING);
-        return;
-    }
-
-    InputState& state = input_state(field_id);
-    const auto x_at = [&](std::size_t position) {
-        float px = 0.0f;
-        float py = 0.0f;
-        DWRITE_HIT_TEST_METRICS metrics{};
-        if (FAILED(layout->HitTestTextPosition(
-                static_cast<UINT32>(position), FALSE, &px, &py,
-                &metrics))) {
-            return 0.0f;
-        }
-        return px;
-    };
-    const float caret_x = x_at(state.caret);
-    const float anchor_x = x_at(state.anchor);
-    DWRITE_TEXT_METRICS metrics{};
-    layout->GetMetrics(&metrics);
-    const float max_scroll = std::max(0.0f, metrics.width - inner_width);
-    if (focused) {
-        if (caret_x - state.scroll > inner_width - 2.0f) {
-            state.scroll = caret_x - inner_width + 2.0f;
-        }
-        if (caret_x - state.scroll < 0.0f) state.scroll = caret_x;
-        state.scroll = std::clamp(state.scroll, 0.0f, max_scroll);
-    } else {
-        state.scroll = 0.0f;
-    }
-
-    target_->PushAxisAlignedClip(
-        D2D1::RectF(static_cast<float>(inner.left),
-                    static_cast<float>(inner.top),
-                    static_cast<float>(inner.right),
-                    static_cast<float>(inner.bottom)),
-        D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-    if (focused && state.caret != state.anchor) {
-        const float selection_left = std::min(caret_x, anchor_x);
-        const float selection_right = std::max(caret_x, anchor_x);
-        fill_rect_alpha(
-            rect(inner.left + static_cast<int>(selection_left - state.scroll),
-                 inner.top,
-                 inner.left + static_cast<int>(selection_right - state.scroll),
-                 inner.bottom),
-            kAccent, 0.32f);
-    }
-    const float text_top =
-        static_cast<float>(y) + (static_cast<float>(height) - metrics.height) /
-                                    2.0f;
-    brush_->SetColor(color(kText));
-    target_->DrawTextLayout(
-        D2D1::Point2F(static_cast<float>(inner.left) - state.scroll, text_top),
-        layout.Get(), brush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
-    if (focused) {
-        const float caret = static_cast<float>(inner.left) + caret_x - state.scroll;
-        const int caret_width = std::max(1, s(1, dpi));
-        fill_rect(rect(static_cast<int>(caret), y + s(6, dpi),
-                       static_cast<int>(caret) + caret_width,
-                       y + height - s(6, dpi)),
-                  kText);
-    }
-    target_->PopAxisAlignedClip();
-#endif
 }
 
 App::UiField App::make_field(std::wstring label, std::wstring hint,
@@ -1763,10 +1716,8 @@ App::UiField App::make_field(std::wstring label, std::wstring hint,
 
 void App::paint_sections(int left, int right, int& y, int dpi,
                          const std::vector<UiSection>& sections) {
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme theme = draft_theme(dpi);
     DraftCanvas canvas(*this, dpi, theme);
-#endif
     for (size_t section_index = 0; section_index < sections.size();
          ++section_index) {
         const UiSection& section = sections[section_index];
@@ -1777,7 +1728,6 @@ void App::paint_sections(int left, int right, int& y, int dpi,
         }
         const ui::SectionLayout layout =
             ui::section(left, right, y, dpi, heights);
-#ifdef JOL_USE_DRAFTUI
         jo::draftui::paint_section_header(
             canvas,
             jo::draftui::Rect{static_cast<float>(layout.title.left),
@@ -1785,13 +1735,6 @@ void App::paint_sections(int left, int right, int& y, int dpi,
                               static_cast<float>(layout.title.right),
                               static_cast<float>(layout.title.bottom)},
             section.title, theme);
-#else
-        draw_text(section.title,
-                  rect(layout.title.left, layout.title.top,
-                       layout.title.right, layout.title.bottom),
-                  s(12, dpi), kSecondary, DWRITE_FONT_WEIGHT_NORMAL,
-                  DWRITE_TEXT_ALIGNMENT_LEADING);
-#endif
         draw_panel(rect(layout.card.left, layout.card.top,
                         layout.card.right, layout.card.bottom));
         for (size_t i = 0; i < section.fields.size(); ++i) {
@@ -1802,7 +1745,6 @@ void App::paint_sections(int left, int right, int& y, int dpi,
                                row.row.bottom + 1),
                           kBorder);
             }
-#ifdef JOL_USE_DRAFTUI
             jo::draftui::paint_field(
                 canvas,
                 jo::draftui::Rect{static_cast<float>(row.row.left),
@@ -1810,26 +1752,6 @@ void App::paint_sections(int left, int right, int& y, int dpi,
                                   static_cast<float>(row.row.right),
                                   static_cast<float>(row.row.bottom)},
                 field.label, field.hint, theme);
-#else
-            // Label + optional hint line form one block, centred vertically in
-            // the row so 42/45/60 px rows all look aligned.
-            const RECT band = label_band(row.row, dpi, !field.hint.empty());
-            const int label_bottom = band.top + s(24, dpi);
-            if (!field.label.empty()) {
-                draw_text(field.label,
-                          rect(row.row.left + s(16, dpi), band.top,
-                               row.row.right - s(16, dpi), label_bottom),
-                          s(14, dpi), kText, DWRITE_FONT_WEIGHT_NORMAL,
-                          DWRITE_TEXT_ALIGNMENT_LEADING);
-            }
-            if (!field.hint.empty()) {
-                draw_text(field.hint,
-                          rect(row.row.left + s(16, dpi), label_bottom,
-                               row.row.right - s(16, dpi), band.bottom),
-                          s(12, dpi), kSecondary, DWRITE_FONT_WEIGHT_NORMAL,
-                          DWRITE_TEXT_ALIGNMENT_LEADING);
-            }
-#endif
             RECT control{};
             if (field.full_width) {
                 control = RECT{row.row.left + s(16, dpi),
@@ -1889,7 +1811,7 @@ void App::save_settings() {
 void App::apply_window_theme(HWND window) {
     const BOOL dark = dark_mode_ ? TRUE : FALSE;
     DwmSetWindowAttribute(window, 20, &dark, sizeof(dark));
-    const COLORREF caption = kBg;
+    const COLORREF caption = kSurface;
     const COLORREF border = kBorder;
     const COLORREF text = kText;
     DwmSetWindowAttribute(window, 35, &caption, sizeof(caption));
@@ -2168,7 +2090,6 @@ void App::fill_rect_alpha(const D2D1_RECT_F& area, COLORREF c,
 }
 
 void App::draw_panel(const D2D1_RECT_F& area) {
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme theme = draft_theme(96);
     DraftCanvas canvas(*this, 96, theme);
     jo::draftui::paint_card(
@@ -2176,12 +2097,6 @@ void App::draw_panel(const D2D1_RECT_F& area) {
         jo::draftui::Rect{area.left, area.top, area.right, area.bottom},
         theme);
     return;
-#else
-    fill_rect(area, kSurface);
-    if (brush_ == nullptr) return;
-    brush_->SetColor(color(kBorder));
-    target_->DrawRectangle(area, brush_.Get(), 1.0f);
-#endif
 }
 
 App::DialogFrame App::dialog_rect(const RECT& client, int dpi, int width,
@@ -2264,7 +2179,6 @@ void App::draw_text(const std::wstring& text, const D2D1_RECT_F& area,
 
 void App::paint_nav(int index, const wchar_t* label, int x, int y, int width,
                     int height, bool selected, bool hovered, int dpi) {
-#ifdef JOL_USE_DRAFTUI
     int glyph = ICON_SETTINGS;
     if (index == static_cast<int>(Page::launch)) {
         glyph = ICON_ROCKET;
@@ -2285,49 +2199,26 @@ void App::paint_nav(int index, const wchar_t* label, int x, int y, int width,
                           static_cast<float>(y + height)},
         label, static_cast<wchar_t>(glyph), theme, state);
     return;
-#else
-    const RECT row{x, y, x + width, y + height};
-    if (selected) {
-        fill_rect(rect(row.left, row.top, row.right, row.bottom), kSurface);
-        fill_rect(rect(row.left, row.top, row.left + s(2, dpi), row.bottom),
-                  kAccent);
-    } else if (hovered) {
-        fill_rect(rect(row.left, row.top, row.right, row.bottom), kHover);
-    }
-
-    int icon = ICON_SETTINGS;
-    if (index == static_cast<int>(Page::launch)) {
-        icon = ICON_ROCKET;
-    } else if (index == static_cast<int>(Page::versions)) {
-        icon = ICON_ARCHIVE;
-    } else if (index == static_cast<int>(Page::about)) {
-        icon = ICON_INFO;
-    }
-    const int icon_size = s(16, dpi);
-    draw_icon(icon,
-              rect(x + s(12, dpi), y + (height - icon_size) / 2,
-                   x + s(12, dpi) + icon_size,
-                   y + (height + icon_size) / 2),
-              icon_size, selected ? kAccent : kSecondary);
-    draw_text(label,
-              rect(x + s(40, dpi), y, x + width - s(12, dpi), y + height),
-              s(14, dpi), selected ? kAccent : (hovered ? kText : kSecondary),
-              DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING);
-#endif
 }
 
 void App::paint_button(int x, int y, int width, int height,
                        const wchar_t* label, bool primary, bool enabled,
-                       bool hovered, int dpi) {
-#ifdef JOL_USE_DRAFTUI
+                       bool hovered, int dpi, bool danger) {
     const jo::draftui::Theme theme = draft_theme(dpi);
     DraftCanvas canvas(*this, dpi, theme);
+    const std::uint64_t now = GetTickCount64();
+    HoverAnim& anim =
+        button_hover_anims_[std::make_tuple(x, y, width, height)];
+    anim.target(enabled && hovered ? 1.0f : 0.0f, now);
+    anim.update(now);
     jo::draftui::Interaction state;
     state.hover = hovered;
+    state.hover_t = anim.value;
     state.enabled = enabled;
     jo::draftui::ButtonStyle style;
     style.bordered = true;
     style.primary = primary;
+    style.danger = danger;
     jo::draftui::paint_button(
         canvas,
         jo::draftui::Rect{static_cast<float>(x), static_cast<float>(y),
@@ -2335,17 +2226,6 @@ void App::paint_button(int x, int y, int width, int height,
                           static_cast<float>(y + height)},
         label, theme, state, style);
     return;
-#else
-    const D2D1_RECT_F area = rect(x, y, x + width, y + height);
-    if (hovered && enabled) fill_rect(area, kHover);
-    if (brush_ != nullptr) {
-        brush_->SetColor(color(hovered && enabled ? kAccent : kBorder));
-        target_->DrawRectangle(area, brush_.Get(), 1.0f);
-    }
-    const COLORREF c = !enabled ? kSecondary : (primary ? kAccent : kSecondary);
-    draw_text(label, area, s(12, dpi), c, DWRITE_FONT_WEIGHT_NORMAL,
-              DWRITE_TEXT_ALIGNMENT_CENTER);
-#endif
 }
 
 std::vector<App::NavEntry> App::nav_entries(int dpi) const {
@@ -2358,8 +2238,7 @@ std::vector<App::NavEntry> App::nav_entries(int dpi) const {
     auto add_page = [&entries, &y, dpi, rail_width, row_height](int page) {
         entries.push_back(NavEntry{
             page, -1,
-            RECT{s(8, dpi), y, s(8, dpi) + rail_width - s(16, dpi),
-                 y + row_height}});
+            RECT{s(1, dpi), y, rail_width - s(1, dpi), y + row_height}});
         y += row_height;
     };
 
@@ -2373,7 +2252,9 @@ std::vector<App::NavEntry> App::nav_entries(int dpi) const {
 
 void App::paint_rail(const RECT& client, int dpi) {
     const int rail_width = s(rail_width_, dpi);
-    fill_rect(rect(0, 0, rail_width, client.bottom), kBg);
+    fill_rect(rect(0, 0, rail_width, client.bottom), kSurface);
+    fill_rect(rect(rail_width - s(1, dpi), 0, rail_width, client.bottom),
+              kBorder);
 
     for (const NavEntry& entry : nav_entries(dpi)) {
         const wchar_t* label = tr(language_, Text::navSettings);
@@ -2430,29 +2311,23 @@ void App::paint_rail(const RECT& client, int dpi) {
 }
 
 void App::paint_splitter(const RECT& client, int dpi) {
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme theme = draft_theme(dpi);
     DraftCanvas canvas(*this, dpi, theme);
+    const std::uint64_t now = GetTickCount64();
+    const bool lit = dragging_splitter_ || hover_splitter_;
+    splitter_hover_anim_.target(lit ? 1.0f : 0.0f, now);
+    splitter_hover_anim_.update(now);
     jo::draftui::SplitterState state;
     state.position = static_cast<float>(s(rail_width_, dpi));
     state.dragging = dragging_splitter_;
     state.hover = hover_splitter_;
+    state.hover_t = splitter_hover_anim_.value;
     jo::draftui::paint_splitter(
         canvas,
         jo::draftui::Rect{0.0f, 0.0f, static_cast<float>(client.right),
                           static_cast<float>(client.bottom)},
         state, theme);
     return;
-#else
-    const int start = s(rail_width_, dpi);
-    const int width = s(10, dpi);
-    const bool lit = hover_splitter_ || dragging_splitter_;
-    const int line_width = lit ? s(2, dpi) : s(1, dpi);
-    const int center = start + width / 2;
-    fill_rect(rect(center - line_width / 2, 0,
-                   center + (line_width + 1) / 2, client.bottom),
-              lit ? kAccent : kBorder);
-#endif
 }
 
 void App::begin_scroll(const RECT& client, int dpi, int top) {
@@ -2517,7 +2392,6 @@ void App::paint_scrollbar(const RECT& client, int dpi) {
         RECT{scrollbar_track_.left, thumb_top, scrollbar_track_.right,
              thumb_top + thumb_height};
 
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme theme = draft_theme(dpi);
     DraftCanvas canvas(*this, dpi, theme);
     jo::draftui::ScrollState state;
@@ -2541,14 +2415,6 @@ void App::paint_scrollbar(const RECT& client, int dpi) {
                             static_cast<int>(geometry.thumb.top),
                             static_cast<int>(geometry.thumb.right),
                             static_cast<int>(geometry.thumb.bottom)};
-#else
-    draw_panel(rect(scrollbar_track_.left, scrollbar_track_.top,
-                    scrollbar_track_.right, scrollbar_track_.bottom));
-    fill_rect(rect(scrollbar_thumb_.left, scrollbar_thumb_.top,
-                   scrollbar_thumb_.right, scrollbar_thumb_.bottom),
-              scrollbar_dragging_ ? kAccent
-                                  : (scrollbar_hover_ ? kText : kSecondary));
-#endif
 }
 
 bool App::scrollbar_press(HWND window, int x, int y) {
@@ -2764,7 +2630,7 @@ void App::paint_launch(const RECT& client, int dpi) {
                  true,
                  has_account_ && !current_version_.empty() && !launch_busy_ &&
                      !account_expired_ && !(running_ && running_->running()),
-                 false, dpi);
+                 hover_action_ == 1, dpi);
     if (!launch_error_.empty()) {
         draw_text(widen(launch_error_),
                   rect(content_left + s(24, dpi), s(250, dpi),
@@ -2793,10 +2659,8 @@ void App::paint_launch(const RECT& client, int dpi) {
         const int list_bottom =
             list_top + static_cast<int>(versions_.size()) * row_height;
         draw_panel(rect(content_left, list_top, content_right, list_bottom));
-#ifdef JOL_USE_DRAFTUI
         const jo::draftui::Theme list_theme = draft_theme(dpi);
         DraftCanvas list_canvas(*this, dpi, list_theme);
-#endif
         for (size_t i = 0; i < versions_.size(); ++i) {
             const int row_top = list_top + static_cast<int>(i) * row_height;
             const RECT row{content_left, row_top, content_right,
@@ -2806,7 +2670,6 @@ void App::paint_launch(const RECT& client, int dpi) {
                 fill_rect(rect(row.left, row.top, row.right, row.top + 1),
                           kBorder);
             }
-#ifdef JOL_USE_DRAFTUI
             jo::draftui::Interaction list_state;
             list_state.hover = hover_version_ == static_cast<int>(i);
             jo::draftui::paint_list_card(
@@ -2820,33 +2683,6 @@ void App::paint_launch(const RECT& client, int dpi) {
                        displayLoader(versions_[i].loader)),
                 static_cast<wchar_t>(ICON_ARCHIVE), list_theme, list_state,
                 selected);
-#else
-            if (selected) {
-                fill_rect(rect(row.left, row.top, row.right, row.bottom), kBg);
-                fill_rect(rect(row.left, row.top, row.left + s(2, dpi),
-                               row.bottom),
-                          kAccent);
-            } else if (hover_version_ == static_cast<int>(i)) {
-                fill_rect(rect(row.left, row.top, row.right, row.bottom),
-                          kHover);
-            }
-            draw_icon(ICON_ARCHIVE,
-                      rect(row.left + s(16, dpi), row.top + s(11, dpi),
-                           row.left + s(32, dpi), row.top + s(27, dpi)),
-                      s(16, dpi), selected ? kAccent : kSecondary);
-            draw_text(widen(versions_[i].name),
-                      rect(row.left + s(44, dpi), row.top + s(8, dpi),
-                           row.right - s(16, dpi), row.top + s(28, dpi)),
-                      s(14, dpi), selected ? kAccent : kText,
-                      DWRITE_FONT_WEIGHT_NORMAL,
-                      DWRITE_TEXT_ALIGNMENT_LEADING);
-            draw_text(widen(versions_[i].game_version + " · " +
-                            displayLoader(versions_[i].loader)),
-                      rect(row.left + s(44, dpi), row.top + s(28, dpi),
-                           row.right - s(16, dpi), row.top + s(46, dpi)),
-                      s(11, dpi), kSecondary, DWRITE_FONT_WEIGHT_NORMAL,
-                      DWRITE_TEXT_ALIGNMENT_LEADING);
-#endif
         }
         next_y = list_bottom + s(24, dpi);
     }
@@ -2902,7 +2738,6 @@ void App::paint_launch(const RECT& client, int dpi) {
 void App::paint_versions(const RECT& client, int dpi) {
     const int left = contentLeft(rail_width_, dpi);
     const int right = contentRight(client, rail_width_, dpi);
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme page_theme = draft_theme(dpi);
     DraftCanvas page_canvas(*this, dpi, page_theme);
     jo::draftui::paint_page_header(
@@ -2911,12 +2746,6 @@ void App::paint_versions(const RECT& client, int dpi) {
                           static_cast<float>(right),
                           static_cast<float>(client.bottom)},
         tr(language_, Text::versionTitle), L"", page_theme);
-#else
-    draw_text(tr(language_, Text::versionTitle),
-              rect(left, s(58, dpi), right, s(88, dpi)),
-              s(20, dpi), kText, DWRITE_FONT_WEIGHT_BOLD,
-              DWRITE_TEXT_ALIGNMENT_LEADING);
-#endif
     draw_icon(ICON_ARCHIVE,
               rect(static_cast<int>(client.right) - s(48, dpi),
                    s(88, dpi),
@@ -3183,7 +3012,6 @@ void App::paint_versions(const RECT& client, int dpi) {
 void App::paint_manage(const RECT& client, int dpi) {
     const int left = contentLeft(rail_width_, dpi);
     const int right = contentRight(client, rail_width_, dpi);
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme page_theme = draft_theme(dpi);
     DraftCanvas page_canvas(*this, dpi, page_theme);
     jo::draftui::paint_page_header(
@@ -3193,16 +3021,6 @@ void App::paint_manage(const RECT& client, int dpi) {
                           static_cast<float>(client.bottom)},
         tr(language_, Text::managerTitle),
         tr(language_, Text::managerSubtitle), page_theme);
-#else
-    draw_text(tr(language_, Text::managerTitle),
-              rect(left, s(58, dpi), right, s(88, dpi)), s(20, dpi), kText,
-              DWRITE_FONT_WEIGHT_BOLD,
-              DWRITE_TEXT_ALIGNMENT_LEADING);
-    draw_text(tr(language_, Text::managerSubtitle),
-              rect(left, s(90, dpi), right, s(112, dpi)), s(12, dpi),
-              kSecondary, DWRITE_FONT_WEIGHT_NORMAL,
-              DWRITE_TEXT_ALIGNMENT_LEADING);
-#endif
     draw_icon(ICON_ARROW_LEFT,
               rect(static_cast<int>(client.right) - s(104, dpi),
                    s(88, dpi), static_cast<int>(client.right) - s(88, dpi),
@@ -3297,7 +3115,8 @@ void App::paint_manage(const RECT& client, int dpi) {
         paint_button(card.secondary_action.left, card.secondary_action.top,
                      card.secondary_action.right - card.secondary_action.left,
                      card.secondary_action.bottom - card.secondary_action.top,
-                     tr(language_, Text::remove), false, true, false, dpi);
+                     tr(language_, Text::remove), false, true, false, dpi,
+                     true);
         row_top += ui::list_card_step(dpi);
     }
     if (versions_.empty()) {
@@ -3344,7 +3163,6 @@ void App::paint_manage(const RECT& client, int dpi) {
 void App::paint_settings(const RECT& client, int dpi) {
     const int left = contentLeft(rail_width_, dpi);
     const int right = contentRight(client, rail_width_, dpi);
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme page_theme = draft_theme(dpi);
     DraftCanvas page_canvas(*this, dpi, page_theme);
     jo::draftui::paint_page_header(
@@ -3354,16 +3172,6 @@ void App::paint_settings(const RECT& client, int dpi) {
                           static_cast<float>(client.bottom)},
         tr(language_, Text::settingsTitle),
         tr(language_, Text::settingsSubtitle), page_theme);
-#else
-    draw_text(tr(language_, Text::settingsTitle),
-              rect(left, s(58, dpi), right, s(88, dpi)),
-              s(20, dpi), kText, DWRITE_FONT_WEIGHT_BOLD,
-              DWRITE_TEXT_ALIGNMENT_LEADING);
-    draw_text(tr(language_, Text::settingsSubtitle),
-              rect(left, s(90, dpi), right, s(112, dpi)), s(12, dpi),
-              kSecondary, DWRITE_FONT_WEIGHT_NORMAL,
-              DWRITE_TEXT_ALIGNMENT_LEADING);
-#endif
 
     begin_scroll(client, dpi);
 
@@ -3373,11 +3181,12 @@ void App::paint_settings(const RECT& client, int dpi) {
         return make_field(std::move(label), std::move(hint), height,
                           control_width, false, action, std::move(paint));
     };
-    auto button = [&](const wchar_t* text, bool selected) {
-        return [this, dpi, text, selected](const RECT& area) {
+    auto button = [&](const wchar_t* text, bool selected,
+                      bool danger = false) {
+        return [this, dpi, text, selected, danger](const RECT& area) {
             paint_button(area.left, area.top, area.right - area.left,
                          area.bottom - area.top, text, false, true,
-                         selected, dpi);
+                         selected, dpi, danger);
         };
     };
 
@@ -3465,7 +3274,7 @@ void App::paint_settings(const RECT& client, int dpi) {
         account.fields.push_back(field(
             tr(language_, Text::deleteAccountTitle),
             tr(language_, Text::deleteAccountHint), 60, 92, 110,
-            button(tr(language_, Text::deleteAccountAction), false)));
+            button(tr(language_, Text::deleteAccountAction), false, true)));
     }
     sections.push_back(std::move(account));
 
@@ -3488,7 +3297,6 @@ void App::paint_settings(const RECT& client, int dpi) {
 void App::paint_about(const RECT& client, int dpi) {
     const int left = contentLeft(rail_width_, dpi);
     const int right = contentRight(client, rail_width_, dpi);
-#ifdef JOL_USE_DRAFTUI
     const jo::draftui::Theme page_theme = draft_theme(dpi);
     DraftCanvas page_canvas(*this, dpi, page_theme);
     jo::draftui::paint_page_header(
@@ -3497,12 +3305,6 @@ void App::paint_about(const RECT& client, int dpi) {
                           static_cast<float>(right),
                           static_cast<float>(client.bottom)},
         tr(language_, Text::aboutTitle), L"", page_theme);
-#else
-    draw_text(tr(language_, Text::aboutTitle),
-              rect(left, s(58, dpi), right, s(88, dpi)),
-              s(20, dpi), kText, DWRITE_FONT_WEIGHT_BOLD,
-              DWRITE_TEXT_ALIGNMENT_LEADING);
-#endif
 
     begin_scroll(client, dpi);
 
@@ -3512,11 +3314,12 @@ void App::paint_about(const RECT& client, int dpi) {
         return make_field(std::move(label), std::move(hint), height,
                           control_width, false, action, std::move(paint));
     };
-    auto button = [&](const wchar_t* text, bool selected) {
-        return [this, dpi, text, selected](const RECT& area) {
+    auto button = [&](const wchar_t* text, bool selected,
+                      bool danger = false) {
+        return [this, dpi, text, selected, danger](const RECT& area) {
             paint_button(area.left, area.top, area.right - area.left,
                          area.bottom - area.top, text, false, true,
-                         selected, dpi);
+                         selected, dpi, danger);
         };
     };
 
@@ -3807,7 +3610,7 @@ void App::paint(HWND window) {
     if (ensure_target(window)) {
         target_->BeginDraw();
         target_->SetTransform(D2D1::Matrix3x2F::Identity());
-        target_->Clear(color(kBg));
+        target_->Clear(color(kBg2));
         ui_hits_.clear();
         input_rects_.clear();
 
@@ -4828,7 +4631,7 @@ void App::doubleClick(HWND window, int x, int y) {
     }
     const int rail_width = s(rail_width_, dpi);
     if (x >= rail_width && x < rail_width + s(10, dpi)) {
-        rail_width_ = 232;
+        rail_width_ = 260;
         save_settings();
         InvalidateRect(window, nullptr, FALSE);
     }
@@ -4880,11 +4683,6 @@ void App::mouseMove(HWND window, int x, int y) {
 
     bool splitter = x >= rail_width && x < rail_width + s(10, dpi);
     const bool over_input = input_at(x, y) >= 0;
-    SetCursor(LoadCursorW(nullptr, splitter ? IDC_SIZEWE
-                                            : (over_scrollbar
-                                                   ? IDC_ARROW
-                                                   : (over_input ? IDC_IBEAM
-                                                                 : IDC_ARROW))));
 
     int nav = -1;
     bool account = false;
@@ -4913,6 +4711,14 @@ void App::mouseMove(HWND window, int x, int y) {
                                   content_right - s(24, dpi), s(178, dpi)})) {
             action = 0;
         }
+        const bool launch_enabled =
+            has_account_ && !current_version_.empty() && !launch_busy_ &&
+            !account_expired_ && !(running_ && running_->running());
+        if (launch_enabled &&
+            hit(x, launch_y, RECT{content_right - s(128, dpi), s(208, dpi),
+                                  content_right - s(24, dpi), s(242, dpi)})) {
+            action = 1;
+        }
         if (show_versions_) {
             const int row_height = s(54, dpi);
             const int list_top = s(300, dpi);
@@ -4934,6 +4740,35 @@ void App::mouseMove(HWND window, int x, int y) {
         }
     }
 
+    bool ui_hit = false;
+    for (const UiHit& target : ui_hits_) {
+        if (hit(x, y + scroll_, target.rect)) {
+            ui_hit = true;
+            break;
+        }
+    }
+
+    const bool subpage =
+        (page_ == Page::settings || page_ == Page::about) &&
+        settings_subpage_ != SettingsSubpage::none;
+    const bool back =
+        subpage && hit(x, y - s(34, dpi),
+                       RECT{content_left, s(58, dpi), content_left + s(28, dpi),
+                            s(78, dpi)});
+    const bool privacy =
+        subpage && settings_subpage_ == SettingsSubpage::privacy &&
+        hit(x, y - s(34, dpi),
+            RECT{content_left, s(250, dpi), content_left + s(180, dpi),
+                 s(284, dpi)});
+    bool refresh = false;
+    if (page_ == Page::launch || page_ == Page::versions
+    ) {
+        refresh = hit(x, y - s(34, dpi),
+                      RECT{static_cast<int>(client.right) - s(48, dpi),
+                           s(88, dpi), static_cast<int>(client.right) - s(32, dpi),
+                           s(104, dpi)});
+    }
+
     const bool category_changed = false;
     if (nav != hover_nav_ || action != hover_action_ ||
         version != hover_version_ || account != hover_account_ ||
@@ -4943,8 +4778,20 @@ void App::mouseMove(HWND window, int x, int y) {
         hover_version_ = version;
         hover_account_ = account;
         hover_splitter_ = splitter;
+        start_hover_animation(window);
         InvalidateRect(window, nullptr, FALSE);
     }
+
+    bool clickable = nav >= 0 || account || action >= 0 || version >= 0 ||
+                     ui_hit || back || privacy || refresh;
+    SetCursor(LoadCursorW(
+        nullptr, splitter ? IDC_SIZEWE
+                           : (over_input
+                                  ? IDC_IBEAM
+                                  : (over_scrollbar
+                                         ? IDC_ARROW
+                                         : (clickable ? IDC_HAND
+                                                      : IDC_ARROW)))));
 }
 
 void App::mouseLeave(HWND window) {
@@ -4959,6 +4806,7 @@ void App::mouseLeave(HWND window) {
     hover_account_ = false;
     hover_splitter_ = false;
     scrollbar_hover_ = false;
+    start_hover_animation(window);
     SetCursor(LoadCursorW(nullptr, IDC_ARROW));
     InvalidateRect(window, nullptr, FALSE);
 }

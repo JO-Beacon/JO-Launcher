@@ -6,7 +6,9 @@
 #include <dwrite_3.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -15,6 +17,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -43,6 +46,8 @@ struct Palette {
     COLORREF secondary;
     COLORREF accent;
     COLORREF hover;
+    COLORREF bg2 = 0;
+    COLORREF danger = 0;
 };
 
 class App {
@@ -71,6 +76,7 @@ public:
     void doubleClick(HWND window, int x, int y);
     void animate_theme(HWND window);
     void animate_transitions(HWND window);
+    void animate_hover(HWND window);
     void poll_game(HWND window);
     void apply_window_theme(HWND window);
     /// Warm the Java runtime cache in the background (called once at startup).
@@ -133,6 +139,39 @@ public:
 private:
     friend class DraftCanvas;
 
+    struct HoverAnim {
+        float from = 0.0f;
+        float to = 0.0f;
+        float value = 0.0f;
+        std::uint64_t started = 0;
+        bool animating = false;
+
+        void target(float next, std::uint64_t now) {
+            if (next == to) return;
+            from = value;
+            to = next;
+            started = now;
+            animating = from != to;
+        }
+
+        void update(std::uint64_t now) {
+            if (!animating) return;
+            const float t = std::clamp(
+                static_cast<float>(now - started) / 120.0f, 0.0f, 1.0f);
+            const float eased = 1.0f - (1.0f - t) * (1.0f - t);
+            value = from + (to - from) * eased;
+            if (t >= 1.0f) {
+                value = to;
+                animating = false;
+            }
+        }
+    };
+
+    void start_hover_animation(HWND window) {
+        hover_anim_until_ = GetTickCount64() + 160;
+        SetTimer(window, 8, 16, nullptr);
+    }
+
     template <typename T>
     using ComPtr = Microsoft::WRL::ComPtr<T>;
 
@@ -176,6 +215,9 @@ private:
     bool hover_account_ = false;
     int hover_action_ = -1;
     int hover_version_ = -1;
+    std::map<std::tuple<int, int, int, int>, HoverAnim> button_hover_anims_;
+    HoverAnim splitter_hover_anim_;
+    std::uint64_t hover_anim_until_ = 0;
     jol::auth::AccountStore account_store_;
     jol::auth::Account account_;
     bool has_account_ = false;
@@ -269,13 +311,13 @@ private:
     bool follow_system_ = false;
     Language language_ = Language::en;
     bool follow_system_language_ = false;
-    int rail_width_ = 232;
+    int rail_width_ = 260;
     jol::WindowState window_state_;
     bool window_state_applied_ = false;
     bool hover_splitter_ = false;
     bool dragging_splitter_ = false;
     int splitter_start_x_ = 0;
-    int splitter_start_width_ = 232;
+    int splitter_start_width_ = 260;
     int scroll_ = 0;
     int scroll_max_ = 0;
     int scroll_view_top_ = -1;
@@ -389,7 +431,7 @@ private:
     void paint_scrollbar(const RECT& client, int dpi);
     void paint_button(int x, int y, int width, int height,
                       const wchar_t* label, bool primary, bool enabled,
-                      bool hovered, int dpi);
+                      bool hovered, int dpi, bool danger = false);
     void paint_input(int x, int y, int width, int height,
                      const std::wstring& text, bool focused, int dpi,
                      int field_id);

@@ -65,9 +65,10 @@ third_party/          bundled third-party sources
 
 需要安裝 Visual Studio 2022 或 2026 的 C++ 工作負載（或對應的 Build Tools）、CMake 3.25+，以及含 Pillow 的 Python 3。圖示不納入版本控制，建置前先執行 `python tools/export-icons.py`，它以無頭 Edge 或 Chrome 從 SVG 產生各尺寸。
 
-可選依賴（實驗性）：把 [JO-DraftUI](https://github.com/JO-Beacon/JO-DraftUI) 檢出到倉庫同層目錄，設定時加 `-DJO_USE_DRAFTUI=ON` 即可啟用；預設關閉，沒有它也能正常建置。目前介面仍以手寫 D2D 繪製為準。
+必需相依：[JO-DraftUI](https://github.com/JO-Beacon/JO-DraftUI) 是介面控制項程式庫，設定時必須能找到它。預設在倉庫同層目錄尋找 `../JO-DraftUI`；放在別處就用 `-DJO_DRAFTUI_ROOT=<路徑>` 指定。找不到時 CMake 在設定階段報 `JO-DraftUI checkout not found`。
 
 ```powershell
+git clone https://github.com/JO-Beacon/JO-DraftUI.git ..\JO-DraftUI
 python tools/export-icons.py
 cmake -S . -B build/native -A x64
 cmake --build build/native --config Release

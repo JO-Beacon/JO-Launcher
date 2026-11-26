@@ -19,6 +19,13 @@ public:
 
     const jo::draftui::Theme& theme() const { return theme_; }
 
+    bool valid() const override;
+    bool resize(unsigned width, unsigned height) override;
+    bool begin_draw() override;
+    void end_draw() override;
+    bool add_font_file(const std::filesystem::path& path,
+                       jo::draftui::FontFamily family) override;
+
     void clear(jo::draftui::Color color) override;
     void fill_rect(const jo::draftui::Rect& rect,
                    jo::draftui::Color color) override;

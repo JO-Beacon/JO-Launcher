@@ -11,8 +11,7 @@ set(JOL_RC_PRODUCT "JO-Launcher")
 set(JOL_RC_EXE "JO-Launcher.exe")
 set(JOL_RC_VERSION "${PROJECT_VERSION}")
 
-# 可选的本地控件库 JO-DraftUI；默认关闭，不需要它也能构建
-option(JO_USE_DRAFTUI "Use the local JO-DraftUI control library" OFF)
+# JO-DraftUI 是必需的控件库，不再是可选依赖
 set(JO_DRAFTUI_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../JO-DraftUI" CACHE PATH
     "Path to the JO-DraftUI checkout")
 
@@ -137,17 +136,14 @@ target_link_libraries(JO-Launcher PRIVATE
     imm32
 )
 
-if (JO_USE_DRAFTUI)
-    if (NOT EXISTS "${JO_DRAFTUI_ROOT}/cpp/CMakeLists.txt")
-        message(FATAL_ERROR "JO-DraftUI checkout not found: ${JO_DRAFTUI_ROOT}")
-    endif()
-    add_subdirectory("${JO_DRAFTUI_ROOT}/cpp" "${CMAKE_BINARY_DIR}/jo_draftui")
-    target_sources(JO-Launcher PRIVATE platform/win32/draftui_bridge.cpp)
-    target_include_directories(JO-Launcher PRIVATE
-        "${JO_DRAFTUI_ROOT}/cpp/include")
-    target_link_libraries(JO-Launcher PRIVATE jo_draftui)
-    target_compile_definitions(JO-Launcher PRIVATE JOL_USE_DRAFTUI=1)
+if (NOT EXISTS "${JO_DRAFTUI_ROOT}/cpp/CMakeLists.txt")
+    message(FATAL_ERROR "JO-DraftUI checkout not found: ${JO_DRAFTUI_ROOT}")
 endif()
+add_subdirectory("${JO_DRAFTUI_ROOT}/cpp" "${CMAKE_BINARY_DIR}/jo_draftui")
+target_sources(JO-Launcher PRIVATE platform/win32/draftui_bridge.cpp)
+target_include_directories(JO-Launcher PRIVATE
+    "${JO_DRAFTUI_ROOT}/cpp/include")
+target_link_libraries(JO-Launcher PRIVATE jo_draftui)
 
 target_compile_definitions(JO-Launcher PRIVATE UNICODE _UNICODE NOMINMAX)
 

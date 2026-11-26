@@ -19,6 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Checkout JO-DraftUI
+        uses: actions/checkout@v4
+        with:
+          repository: JO-Beacon/JO-DraftUI
+          # 界面控件库，pin 到与当前源码兼容的提交；升级依赖时同步改这里
+          ref: d211fce5c3037aebf5d497ce33b470052c4ffd1a
+          path: .deps/JO-DraftUI
+
       - name: Verify the app icons match the cube master
         run: python tools/compose-app-icons.py --check
 
@@ -26,6 +34,7 @@ jobs:
         run: >
           cmake -S . -B build/ci -A x64
           -DJO_BUILD_HARNESS=ON
+          -DJO_DRAFTUI_ROOT=${{ github.workspace }}/.deps/JO-DraftUI
 
       - name: Build
         run: cmake --build build/ci --config Release

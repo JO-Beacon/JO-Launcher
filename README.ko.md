@@ -65,9 +65,10 @@ third_party/          bundled third-party sources
 
 Visual Studio 2022 또는 2026의 C++ 워크로드(또는 해당 Build Tools), CMake 3.25+, Pillow가 포함된 Python 3가 필요합니다. 아이콘은 버전 관리에 포함되지 않으므로 빌드 전에 `python tools/export-icons.py`를 실행하세요(헤드리스 Edge 또는 Chrome으로 SVG에서 각 크기를 생성합니다).
 
-선택 사항(실험적): [JO-DraftUI](https://github.com/JO-Beacon/JO-DraftUI)를 저장소와 같은 위치에 체크아웃하고 구성할 때 `-DJO_USE_DRAFTUI=ON`을 넘기면 사용합니다. 기본값은 꺼짐이며 없어도 빌드됩니다. 화면은 아직 직접 작성한 Direct2D 코드로 그립니다.
+필수 의존성: [JO-DraftUI](https://github.com/JO-Beacon/JO-DraftUI)는 UI 컨트롤을 제공하는 라이브러리이며 구성할 때 반드시 있어야 합니다. 기본적으로 저장소와 같은 위치의 `../JO-DraftUI`를 찾습니다. 다른 곳에 두었다면 `-DJO_DRAFTUI_ROOT=<경로>`로 지정하세요. 없으면 CMake가 구성 단계에서 `JO-DraftUI checkout not found`를 내고 중단합니다.
 
 ```powershell
+git clone https://github.com/JO-Beacon/JO-DraftUI.git ..\JO-DraftUI
 python tools/export-icons.py
 cmake -S . -B build/native -A x64
 cmake --build build/native --config Release

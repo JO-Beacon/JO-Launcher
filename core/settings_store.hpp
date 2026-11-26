@@ -22,7 +22,7 @@ struct LauncherSettings {
     bool follow_system = false;
     /// Version selected on the Launch page, empty when nothing was chosen yet.
     std::string current_version;
-    int rail_width = 232;
+    int rail_width = 260;
     WindowState window;
 };
 

@@ -46,6 +46,20 @@ DWRITE_TEXT_ALIGNMENT to_alignment(jo::draftui::TextAlign align) {
 DraftCanvas::DraftCanvas(App& app, int dpi, jo::draftui::Theme theme)
     : app_(app), dpi_(dpi), theme_(std::move(theme)) {}
 
+bool DraftCanvas::valid() const { return true; }
+
+bool DraftCanvas::resize(unsigned, unsigned) { return true; }
+
+bool DraftCanvas::begin_draw() { return true; }
+
+void DraftCanvas::end_draw() {}
+
+bool DraftCanvas::add_font_file(const std::filesystem::path&,
+                                jo::draftui::FontFamily) {
+    // JOL 的字体已经由宿主注册，这里不需要再加载。
+    return false;
+}
+
 void DraftCanvas::clear(jo::draftui::Color color) {
     if (app_.target_ != nullptr) app_.target_->Clear(to_d2d(color));
 }

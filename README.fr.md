@@ -65,9 +65,10 @@ third_party/          bundled third-party sources
 
 Nécessite Visual Studio 2022 ou 2026 avec la charge de travail C++ (ou les Build Tools correspondants), CMake 3.25+ et Python 3 avec Pillow. L'icône n'est pas versionnée : lancez `python tools/export-icons.py` avant la compilation ; il génère chaque taille à partir du SVG via Edge ou Chrome en mode sans interface.
 
-Facultatif (expérimental) : clonez [JO-DraftUI](https://github.com/JO-Beacon/JO-DraftUI) à côté de ce dépôt et configurez avec `-DJO_USE_DRAFTUI=ON` pour l'utiliser ; désactivé par défaut, la compilation fonctionne sans. L'interface est toujours dessinée par du code Direct2D écrit à la main.
+Dépendance obligatoire : [JO-DraftUI](https://github.com/JO-Beacon/JO-DraftUI) fournit les contrôles d'interface et doit être présent à la configuration. Il est cherché par défaut dans `../JO-DraftUI`, à côté de ce dépôt ; s'il est ailleurs, indiquez-le avec `-DJO_DRAFTUI_ROOT=<chemin>`. S'il manque, CMake s'arrête à la configuration avec `JO-DraftUI checkout not found`.
 
 ```powershell
+git clone https://github.com/JO-Beacon/JO-DraftUI.git ..\JO-DraftUI
 python tools/export-icons.py
 cmake -S . -B build/native -A x64
 cmake --build build/native --config Release
